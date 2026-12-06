@@ -172,7 +172,7 @@ say "Deploying"
 ENV_FORWARD="BRANCH='$BRANCH' "
 [ "$SKIP_INSTALL_FLAG" = "1" ] && ENV_FORWARD+="SKIP_INSTALL=1 "
 
-if ! remote "cd $APP_DIR/backend && $ENV_FORWARD ./deploy/deploy.sh"; then
+if ! remote "cd $APP_DIR/backend && $ENV_FORWARD bash deploy/deploy.sh"; then
   rule
   die "Remote deploy failed. Inspect with:
       ./deploy.sh --logs
