@@ -1202,6 +1202,7 @@ body::after { opacity: 0; }
 /* Line-up social icons. */
 .lineup-person-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .social-links { display: inline-flex; gap: 8px; }
+.event-social-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; }
 .social-links a { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line-light); background: var(--surface-2); color: #fff; transition: background .18s ease, border-color .18s ease, transform .18s ease; }
 .social-links a:hover { background: var(--accent); border-color: var(--accent); transform: translateY(-1px); }
 .social-links svg { width: 15px; height: 15px; }

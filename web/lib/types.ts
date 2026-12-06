@@ -63,6 +63,8 @@ export type EventItem = {
   status: string;
   organizerArtistId?: string;
   organizer?: Artist & { socials?: Record<string, string> | null };
+  /** The event's own links (separate from the organizer's). */
+  socials?: Record<string, string> | null;
   ticketTypes?: TicketType[];
   lineup?: LineupArtist[];
   isSaved?: boolean;

@@ -1,5 +1,6 @@
 const service = require('./service');
 const reports = require('./reports');
+const reels = require('./reels');
 const activity = require('../../lib/activity');
 
 const ROLE_LABEL = { customer: 'guest account', artist: 'organizer', admin: 'super admin' };
@@ -115,6 +116,59 @@ async function deleteEvent(req, res) {
   res.status(204).end();
 }
 
+// --- reels ----------------------------------------------------------------------
+
+async function listReels(req, res) {
+  res.json(await reels.listReels(req.query));
+}
+
+async function createReel(req, res) {
+  const reel = await reels.createReel(req.body);
+  activity.record(req, {
+    action: 'admin.reel_create',
+    targetType: 'reel',
+    targetId: reel.id,
+    summary: `Posted a reel for @${reel.artist?.handle}${reel.status === 'published' ? '' : ` (${reel.status.replace('_', ' ')})`}`,
+    meta: { status: reel.status, artistId: reel.artistId },
+  });
+  res.status(201).json(reel);
+}
+
+async function updateReel(req, res) {
+  const { before, reel, changed } = await reels.updateReel(req.params.id, req.body);
+  if (changed.length) {
+    const who = `@${reel.artist?.handle}`;
+    let action = 'admin.reel_update';
+    let summary = `Edited ${who}'s reel`;
+    if (changed.includes('status')) {
+      if (reel.status === 'published' && before.status === 'hidden') {
+        action = 'admin.reel_restore'; summary = `Restored ${who}'s reel`;
+      } else if (reel.status === 'published') {
+        action = 'admin.reel_approve'; summary = `Approved ${who}'s reel`;
+      } else if (reel.status === 'rejected') {
+        action = 'admin.reel_reject'; summary = `Rejected ${who}'s reel${reel.rejectionReason ? `: ${reel.rejectionReason}` : ''}`;
+      } else if (reel.status === 'hidden') {
+        action = 'admin.reel_hide'; summary = `Hid ${who}'s reel`;
+      } else {
+        summary = `Set ${who}'s reel to ${reel.status.replace('_', ' ')}`;
+      }
+    }
+    activity.record(req, { action, targetType: 'reel', targetId: reel.id, summary, meta: { changed, from: before.status, to: reel.status } });
+  }
+  res.json(reel);
+}
+
+async function deleteReel(req, res) {
+  const before = await reels.deleteReel(req.params.id);
+  activity.record(req, {
+    action: 'admin.reel_delete',
+    targetType: 'reel',
+    targetId: before.id,
+    summary: `Deleted @${before.artist?.handle}'s reel “${before.caption.slice(0, 60)}”`,
+  });
+  res.status(204).end();
+}
+
 // --- activity -----------------------------------------------------------------
 
 async function listActivity(req, res) {
@@ -133,5 +187,9 @@ module.exports = {
   listEvents,
   setEventStatus,
   deleteEvent,
+  listReels,
+  createReel,
+  updateReel,
+  deleteReel,
   listActivity,
 };

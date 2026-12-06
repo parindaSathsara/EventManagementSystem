@@ -180,6 +180,13 @@ export default function EventDetailPage() {
             ) : (
               <div className="teaser-card"><Sparkles /><div><strong>Line up revealed soon</strong><span>Artists are announced closer to the date — stay tuned.</span></div></div>
             )}
+            {/* Same as the app: the event's own links, else the organizer's. */}
+            {(() => {
+              const socials = event.socials && Object.values(event.socials).some(Boolean) ? event.socials : event.organizer?.socials;
+              return socials && Object.values(socials).some(Boolean)
+                ? <div className="event-social-row"><span className="muted">Follow on social</span><SocialLinks socials={socials} name={event.title} /></div>
+                : null;
+            })()}
           </section>
 
           {event.organizer && (

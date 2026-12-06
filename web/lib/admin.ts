@@ -84,6 +84,7 @@ export type Overview = {
     organizers: { total: number; verified: number };
     events: { total: number; upcoming: number; byStatus: Record<string, number> };
     reels: number;
+    pendingReels: number;
     followers: { guests: number; accounts: number; total: number };
     devices: { total: number; activeWeek: number; pushReady: number };
     allTime: { views: number; visitors: number };
@@ -160,11 +161,61 @@ export type AdminEvent = EventSummary & {
 };
 
 export type EventList = { items: AdminEvent[]; total: number; counts: Record<string, number> };
+export type ReelStatus = 'draft' | 'pending_approval' | 'published' | 'hidden' | 'removed' | 'rejected';
+
+export type AdminReel = {
+  id: string;
+  caption: string;
+  musicTrackTitle: string | null;
+  musicTrackArtistName: string | null;
+  coverImageUrl: string | null;
+  videoUrl: string | null;
+  coverColor: string;
+  status: ReelStatus;
+  rejectionReason: string | null;
+  views: number;
+  reactions: number;
+  reposts: number;
+  saves: number;
+  tags: string[];
+  publishedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  artistId: string;
+  linkedEventId: string | null;
+  linkedEvent: { id: string; title: string; startsAt: string } | null;
+  artist: { id: string; userId: string; handle: string; name: string; avatarUrl: string | null; isVerified: boolean; isPreferred: boolean } | null;
+};
+
+export type ReelList = { items: AdminReel[]; total: number; counts: Partial<Record<ReelStatus, number>> };
+
+export type ReelInput = {
+  artistId?: string;
+  caption?: string;
+  musicTrackTitle?: string | null;
+  musicTrackArtistName?: string | null;
+  linkedEventId?: string | null;
+  coverImageUrl?: string | null;
+  videoUrl?: string;
+  tags?: string[];
+  status?: ReelStatus;
+  rejectionReason?: string | null;
+};
+
+export const REEL_STATUS_LABEL: Record<ReelStatus, string> = {
+  pending_approval: 'Waiting for approval',
+  published: 'Published',
+  hidden: 'Hidden',
+  rejected: 'Rejected',
+  draft: 'Draft',
+  removed: 'Removed',
+};
+
 export type ActivityList = { items: ActivityItem[]; total: number; facets: Record<string, number> };
 
 export type OrganizerInput = { handle?: string; category?: string | null; bio?: string | null; isVerified?: boolean; isPreferred?: boolean; socials?: Socials | null };
-export type CreateUserInput = { name: string; email: string; password: string; phone?: string | null; role: Role; organizer?: OrganizerInput | null };
-export type UpdateUserInput = Partial<{ name: string; email: string; phone: string | null; avatarUrl: string | null; role: Role; disabled: boolean; organizer: OrganizerInput | null }>;
+export type CreateUserInput = { name: string; email: string; password: string; phone?: string | null; city?: string | null; role: Role; organizer?: OrganizerInput | null };
+export type UpdateUserInput = Partial<{ name: string; email: string; phone: string | null; city: string | null; avatarUrl: string | null; role: Role; disabled: boolean; organizer: OrganizerInput | null }>;
 
 // --- API ------------------------------------------------------------------------
 
@@ -189,6 +240,11 @@ export const adminApi = {
     api.get<EventList>(`/admin/events${qs(params)}`),
   setEventStatus: (id: string, status: string) => api.patch<{ id: string; status: string }>(`/admin/events/${encodeURIComponent(id)}/status`, { status }),
   deleteEvent: (id: string) => api.delete<null>(`/admin/events/${encodeURIComponent(id)}`),
+  reels: (params: { status?: ReelStatus | ''; q?: string; artistId?: string; take?: number; skip?: number }) =>
+    api.get<ReelList>(`/admin/reels${qs(params)}`),
+  createReel: (input: ReelInput) => api.post<AdminReel>('/admin/reels', input),
+  updateReel: (id: string, input: ReelInput) => api.patch<AdminReel>(`/admin/reels/${encodeURIComponent(id)}`, input),
+  deleteReel: (id: string) => api.delete<null>(`/admin/reels/${encodeURIComponent(id)}`),
   activity: (params: { category?: string; action?: string; actorId?: string; q?: string; range?: string; take?: number; skip?: number }) =>
     api.get<ActivityList>(`/admin/activity${qs(params)}`),
 };
@@ -231,6 +287,13 @@ const ACTION_LABEL: Record<string, string> = {
   'admin.password_reset': 'Password reset',
   'admin.event_status': 'Event status changed',
   'admin.event_delete': 'Event removed',
+  'admin.reel_create': 'Reel posted',
+  'admin.reel_update': 'Reel edited',
+  'admin.reel_approve': 'Reel approved',
+  'admin.reel_reject': 'Reel rejected',
+  'admin.reel_hide': 'Reel hidden',
+  'admin.reel_restore': 'Reel restored',
+  'admin.reel_delete': 'Reel deleted',
 };
 
 export function actionLabel(action: string) {
@@ -240,8 +303,8 @@ export function actionLabel(action: string) {
 /** Tone for the activity dot: alerts stand out, routine stays quiet. */
 export function actionTone(action: string): 'critical' | 'warning' | 'good' | 'accent' | 'neutral' {
   if (action === 'auth.login_failed' || action.endsWith('_delete') || action === 'event.delete') return 'critical';
-  if (action === 'admin.user_suspend' || action === 'admin.password_reset' || action === 'admin.user_role') return 'warning';
-  if (action === 'auth.login' || action === 'auth.signup' || action === 'admin.user_reactivate') return 'good';
+  if (action === 'admin.user_suspend' || action === 'admin.password_reset' || action === 'admin.user_role' || action === 'admin.reel_reject' || action === 'admin.reel_hide') return 'warning';
+  if (action === 'auth.login' || action === 'auth.signup' || action === 'admin.user_reactivate' || action === 'admin.reel_approve' || action === 'admin.reel_restore') return 'good';
   if (action.startsWith('admin.')) return 'accent';
   return 'neutral';
 }

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AppWindow, ArrowRight, CalendarCheck2, CalendarPlus, Eye, Globe, LogIn, MousePointerClick, RefreshCw, ShieldAlert,
+  AppWindow, ArrowRight, CalendarCheck2, Clapperboard, CalendarPlus, Eye, Globe, LogIn, MousePointerClick, RefreshCw, ShieldAlert,
   Smartphone, UserPlus, UserRoundSearch, UsersRound,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth-provider';
@@ -80,6 +80,14 @@ export default function AdminDashboard() {
       </div>
 
       {error && <div className="adm-notice" role="alert">Couldn’t load the dashboard: {error}</div>}
+
+      {data && data.totals.pendingReels > 0 && (
+        <Link className="adm-attention" href="/admin/reels">
+          <span className="adm-attention-icon"><Clapperboard size={18} /></span>
+          <span><strong>{full(data.totals.pendingReels)} reel{data.totals.pendingReels === 1 ? ' is' : 's are'} waiting for approval</strong><span>Organizers who aren&apos;t pre-approved can&apos;t go live until you review them.</span></span>
+          <span className="adm-attention-cta">Review now <ArrowRight size={14} /></span>
+        </Link>
+      )}
 
       {!data ? <DashboardSkeleton /> : (
         <>

@@ -53,6 +53,7 @@ export function UserFormModal({ user, onClose, onSaved, initialRole, initialName
     name: user?.name || initialName || '',
     email: user?.email || '',
     phone: user?.phone || '',
+    city: user?.city || '',
     password: '',
     role: (user?.role || initialRole || 'artist') as Role,
     handle: user?.artist?.handle || '',
@@ -80,12 +81,13 @@ export function UserFormModal({ user, onClose, onSaved, initialRole, initialName
         if (form.name.trim() !== user.name) patch.name = form.name.trim();
         if (form.email.trim().toLowerCase() !== user.email) patch.email = form.email.trim().toLowerCase();
         if ((form.phone.trim() || null) !== (user.phone || null)) patch.phone = form.phone.trim() || null;
+        if ((form.city.trim() || null) !== (user.city || null)) patch.city = form.city.trim() || null;
         if (form.role !== user.role) patch.role = form.role;
         if (organizer) patch.organizer = organizer;
         if (!Object.keys(patch).length) { onClose(); return; }
         saved = await adminApi.updateUser(user.id, patch);
       } else {
-        const input: CreateUserInput = { name: form.name.trim(), email: form.email.trim(), password: form.password, phone: form.phone.trim() || null, role: form.role, organizer };
+        const input: CreateUserInput = { name: form.name.trim(), email: form.email.trim(), password: form.password, phone: form.phone.trim() || null, city: form.city.trim() || null, role: form.role, organizer };
         saved = await adminApi.createUser(input);
       }
       onSaved(saved, !editing);
@@ -136,6 +138,10 @@ export function UserFormModal({ user, onClose, onSaved, initialRole, initialName
             <label htmlFor="u-phone">Phone <span className="adm-muted">(optional)</span></label>
             <input id="u-phone" className="adm-input" type="tel" value={form.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+94 77 123 4567" />
             {errors.phone && <span className="adm-field-error">{errors.phone}</span>}
+          </div>
+          <div className="adm-field">
+            <label htmlFor="u-city">City <span className="adm-muted">(optional)</span></label>
+            <input id="u-city" className="adm-input" maxLength={80} value={form.city} onChange={(e) => set({ city: e.target.value })} placeholder="Colombo" />
           </div>
           {!editing && (
             <div className="adm-field adm-span-2">

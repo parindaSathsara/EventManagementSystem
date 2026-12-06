@@ -3,15 +3,17 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Activity, CalendarPlus, CalendarRange, ExternalLink, LayoutDashboard, LoaderCircle, LogOut, Menu, UserPlus, UsersRound, X } from 'lucide-react';
+import { Activity, CalendarPlus, CalendarRange, Clapperboard, ExternalLink, LayoutDashboard, LoaderCircle, LogOut, Menu, UserPlus, UsersRound, X } from 'lucide-react';
 import { useAuth } from '@/components/auth-provider';
 import { StageBadge, StageWordmark } from '@/components/brand-logo';
 import { AdminAvatar } from './ui';
+import { adminApi } from '@/lib/admin';
 
 const NAV = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { href: '/admin/users', label: 'Users & access', icon: UsersRound },
   { href: '/admin/events', label: 'Events', icon: CalendarRange },
+  { href: '/admin/reels', label: 'Reels', icon: Clapperboard, badge: 'pendingReels' as const },
   { href: '/admin/activity', label: 'Activity log', icon: Activity },
 ];
 
@@ -37,6 +39,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const allowed = !!user && user.role === 'admin';
 
   useEffect(() => { setMenuOpen(false); }, [pathname]);
+
+  // Reels waiting for approval: a badge on the Reels item, refreshed on every
+  // page change and whenever the reels screen moderates something.
+  const [pendingReels, setPendingReels] = useState(0);
+  useEffect(() => {
+    if (!allowed) return;
+    let cancelled = false;
+    const refresh = () => adminApi.reels({ status: 'pending_approval', take: 1 })
+      .then((r) => { if (!cancelled) setPendingReels(r.total); })
+      .catch(() => {});
+    refresh();
+    window.addEventListener('adm:reels-changed', refresh);
+    return () => { cancelled = true; window.removeEventListener('adm:reels-changed', refresh); };
+  }, [allowed, pathname]);
   useEffect(() => {
     if (!ready || isLogin || allowed) return;
     router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
@@ -54,9 +70,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <Brand />
         <div className="adm-nav-label">Monitor</div>
         <nav className="adm-nav" aria-label="Admin navigation">
-          {NAV.map(({ href, label, icon: Icon, exact }) => {
+          {NAV.map(({ href, label, icon: Icon, exact, badge }) => {
             const active = exact ? pathname === href : pathname.startsWith(href) && pathname !== '/admin/events/new';
-            return <Link key={href} href={href} className={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined}><Icon size={17} />{label}</Link>;
+            const count = badge === 'pendingReels' ? pendingReels : 0;
+            return (
+              <Link key={href} href={href} className={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined}>
+                <Icon size={17} />{label}
+                {count > 0 && <span className="adm-nav-badge" title={`${count} waiting for approval`}>{count > 99 ? '99+' : count}</span>}
+              </Link>
+            );
           })}
         </nav>
         <div className="adm-nav-label">Create</div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Building2, CalendarDays, Check, Clock3, ImagePlus, MapPin, Plus, Sparkles, Ticket, Trash2, Upload, UsersRound, X } from 'lucide-react';
+import { ArrowLeft, AtSign, Building2, CalendarDays, Check, Clock3, ImagePlus, MapPin, Plus, Sparkles, Ticket, Trash2, Upload, UsersRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
@@ -49,6 +49,9 @@ export function EventEditor({ event, admin }: { event?: EventItem; admin?: Edito
   // admission" had to be deleted before typing, and when left alone it was
   // published as a real ticket. The name field shows it as a placeholder.
   const [lineup, setLineup] = useState<LineupDraft[]>(() => event?.lineup?.length ? event.lineup.map((artist) => ({ name: artist.name, instagram: artist.socials?.instagram || '', facebook: artist.socials?.facebook || '', tiktok: artist.socials?.tiktok || '' })) : [{ name: '', instagram: '', facebook: '', tiktok: '' }]);
+  // The event's own social links — the app's event form has them, so the web
+  // editor must too, or editing here would be the only way to lose them.
+  const [eventSocials, setEventSocials] = useState({ instagram: event?.socials?.instagram || '', facebook: event?.socials?.facebook || '', tiktok: event?.socials?.tiktok || '' });
   const [busy, setBusy] = useState(false); const [uploading, setUploading] = useState(false); const [error, setError] = useState('');
   useEffect(() => { if (event) document.title = `Edit ${event.title} · Stage`; }, [event]);
   function set(key: string, value: string | boolean) { setForm((current) => ({ ...current, [key]: value })); }
@@ -80,6 +83,7 @@ export function EventEditor({ event, admin }: { event?: EventItem; admin?: Edito
         // Admins can publish for (or move the event to) any organizer.
         ...(admin?.organizerArtistId && admin.organizerArtistId !== event?.organizerArtistId ? { organizerArtistId: admin.organizerArtistId } : {}),
         ticketTypes: tickets.filter((ticket) => ticket.name.trim()).map((ticket) => ({ name: ticket.name.trim(), priceLabel: ticket.free ? 'Free' : ticket.price ? `LKR ${Number(ticket.price).toLocaleString('en-LK')}` : 'Coming soon', priceCents: ticket.free || !ticket.price ? 0 : Math.round(Number(ticket.price) * 100), currency: 'LKR', total: 10000 })),
+        socials: Object.values(eventSocials).some((v) => v.trim()) ? Object.fromEntries(Object.entries(eventSocials).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()])) : null,
         lineupArtistIds: [], lineup: lineup.filter((artist) => artist.name.trim()).map((artist) => ({ name: artist.name.trim(), socials: { ...(artist.instagram ? { instagram: artist.instagram } : {}), ...(artist.facebook ? { facebook: artist.facebook } : {}), ...(artist.tiktok ? { tiktok: artist.tiktok } : {}) } })),
       };
       const saved = editing ? await api.patch<EventItem>(`/events/${event.id}`, payload) : await api.post<EventItem>('/events', payload);
@@ -147,6 +151,15 @@ export function EventEditor({ event, admin }: { event?: EventItem; admin?: Edito
           {lineup.map((artist, index) => <div className="lineup-editor-card" key={index}><div className="lineup-card-head"><span className="lineup-order">{String(index + 1).padStart(2, '0')}</span><div><strong>{artist.name || `Artist ${index + 1}`}</strong><small>{index === 0 ? 'Top billing' : 'Supporting lineup'}</small></div>{lineup.length > 1 && <button type="button" className="icon-link danger-icon" onClick={() => setLineup(lineup.filter((_, i) => i !== index))} aria-label={`Remove artist ${index + 1}`}><Trash2 size={16} /></button>}</div><div className="form-grid"><div className="field field-full"><label htmlFor={`artist-${index}`}>Add Artist Name</label><input id={`artist-${index}`} className="input" value={artist.name} onChange={(e) => setLineup(lineup.map((item, i) => i === index ? { ...item, name: e.target.value } : item))} placeholder="Enter artist name" /></div><div className="field"><label htmlFor={`instagram-${index}`}>Instagram <span>(Optional)</span></label><input id={`instagram-${index}`} className="input" type="url" value={artist.instagram} onChange={(e) => setLineup(lineup.map((item, i) => i === index ? { ...item, instagram: e.target.value } : item))} placeholder="https://instagram.com/artist" /></div><div className="field"><label htmlFor={`facebook-${index}`}>Facebook <span>(Optional)</span></label><input id={`facebook-${index}`} className="input" type="url" value={artist.facebook} onChange={(e) => setLineup(lineup.map((item, i) => i === index ? { ...item, facebook: e.target.value } : item))} placeholder="https://facebook.com/artist" /></div><div className="field field-full"><label htmlFor={`tiktok-${index}`}>TikTok <span>(Optional)</span></label><input id={`tiktok-${index}`} className="input" type="url" value={artist.tiktok} onChange={(e) => setLineup(lineup.map((item, i) => i === index ? { ...item, tiktok: e.target.value } : item))} placeholder="https://tiktok.com/@artist" /></div></div></div>)}
         </div>
         <button type="button" className="button button-ghost add-row-button" onClick={() => setLineup([...lineup, { name: '', instagram: '', facebook: '', tiktok: '' }])}><Plus size={16} /> Add another artist</button>
+      </section>
+
+      <section className="editor-section">
+        <div className="editor-section-head"><span>06</span><div><h2>Event social links</h2><p>Optional. Where guests can follow this event (separate from the organizer&apos;s own pages).</p></div><AtSign /></div>
+        <div className="form-grid">
+          <div className="field"><label htmlFor="event-instagram">Instagram <span>(Optional)</span></label><input id="event-instagram" className="input" type="url" value={eventSocials.instagram} onChange={(e) => setEventSocials({ ...eventSocials, instagram: e.target.value })} placeholder="https://instagram.com/your-event" /></div>
+          <div className="field"><label htmlFor="event-facebook">Facebook <span>(Optional)</span></label><input id="event-facebook" className="input" type="url" value={eventSocials.facebook} onChange={(e) => setEventSocials({ ...eventSocials, facebook: e.target.value })} placeholder="https://facebook.com/events/…" /></div>
+          <div className="field field-full"><label htmlFor="event-tiktok">TikTok <span>(Optional)</span></label><input id="event-tiktok" className="input" type="url" value={eventSocials.tiktok} onChange={(e) => setEventSocials({ ...eventSocials, tiktok: e.target.value })} placeholder="https://tiktok.com/@your-event" /></div>
+        </div>
       </section>
 
       {error && <div className="notice error-notice editor-error" role="alert">{error}</div>}

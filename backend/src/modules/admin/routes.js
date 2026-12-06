@@ -40,6 +40,15 @@ router.patch(
 );
 router.delete('/events/:id', validate({ params: schema.idParams }), asyncHandler(ctrl.deleteEvent));
 
+router.get('/reels', validate({ query: schema.listReelsQuery }), asyncHandler(ctrl.listReels));
+router.post('/reels', validate({ body: schema.createReelBody }), asyncHandler(ctrl.createReel));
+router.patch(
+  '/reels/:id',
+  validate({ params: schema.idParams, body: schema.updateReelBody }),
+  asyncHandler(ctrl.updateReel),
+);
+router.delete('/reels/:id', validate({ params: schema.idParams }), asyncHandler(ctrl.deleteReel));
+
 router.get('/activity', validate({ query: schema.listActivityQuery }), asyncHandler(ctrl.listActivity));
 
 module.exports = router;

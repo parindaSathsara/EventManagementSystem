@@ -61,6 +61,7 @@ const createUserBody = z
     email,
     password,
     phone: phone.optional().nullable().or(z.literal('').transform(() => null)),
+    city: z.string().trim().max(80).optional().nullable().or(z.literal('').transform(() => null)),
     avatarUrl,
     role: z.enum(ROLES).default('artist'),
     organizer: organizerInput.optional().nullable(),
@@ -75,6 +76,7 @@ const updateUserBody = z
     name: name.optional(),
     email: email.optional(),
     phone: phone.optional().nullable().or(z.literal('').transform(() => null)),
+    city: z.string().trim().max(80).optional().nullable().or(z.literal('').transform(() => null)),
     avatarUrl,
     role: z.enum(ROLES).optional(),
     disabled: z.boolean().optional(),
@@ -94,6 +96,47 @@ const listEventsQuery = z.object({
 });
 
 const eventStatusBody = z.object({ status: z.enum(EVENT_STATUSES) });
+
+// --- reels ---------------------------------------------------------------------
+
+const REEL_STATUSES = ['draft', 'pending_approval', 'published', 'hidden', 'removed', 'rejected'];
+const optionalText = (max) => z.string().trim().max(max).optional().nullable();
+const mediaUrl = z.string().trim().url().max(500);
+
+const listReelsQuery = z.object({
+  status: z.enum(REEL_STATUSES).optional(),
+  q: z.string().trim().max(120).optional(),
+  artistId: id.optional(),
+  take: z.coerce.number().int().min(1).max(60).default(24),
+  skip,
+});
+
+const createReelBody = z.object({
+  artistId: id,
+  caption: z.string().trim().min(1, 'Write a caption').max(500),
+  musicTrackTitle: optionalText(160),
+  musicTrackArtistName: optionalText(160),
+  linkedEventId: id.optional().nullable(),
+  coverImageUrl: mediaUrl.optional().nullable(),
+  videoUrl: mediaUrl,
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  status: z.enum(['published', 'pending_approval', 'draft']).default('published'),
+});
+
+const updateReelBody = z
+  .object({
+    artistId: id.optional(),
+    caption: z.string().trim().min(1, 'Write a caption').max(500).optional(),
+    musicTrackTitle: optionalText(160),
+    musicTrackArtistName: optionalText(160),
+    linkedEventId: id.optional().nullable().or(z.literal('').transform(() => null)),
+    coverImageUrl: mediaUrl.optional().nullable(),
+    videoUrl: mediaUrl.optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    status: z.enum(REEL_STATUSES).optional(),
+    rejectionReason: optionalText(500),
+  })
+  .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to update' });
 
 const listOrganizersQuery = z.object({
   q: z.string().trim().max(120).optional(),
@@ -123,6 +166,9 @@ module.exports = {
   listEventsQuery,
   eventStatusBody,
   listOrganizersQuery,
+  listReelsQuery,
+  createReelBody,
+  updateReelBody,
   listActivityQuery,
   RANGES,
 };

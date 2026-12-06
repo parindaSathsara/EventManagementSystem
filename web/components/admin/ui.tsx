@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AlertTriangle, ArrowDownRight, ArrowUpRight, BadgeCheck, Ban, CalendarDays, CheckCircle2, Crown, Heart, Inbox,
+  AlertTriangle, ArrowDownRight, ArrowUpRight, BadgeCheck, Ban, CalendarDays, CheckCircle2, Clapperboard, Crown, Heart, Inbox,
   KeyRound, LogIn, Minus, PencilLine, ShieldAlert, Ticket, Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
 import { mediaUrl } from '@/lib/format';
@@ -195,6 +195,7 @@ function ActionIcon({ action }: { action: string }) {
   if (action === 'auth.signup' || action === 'admin.user_create') return <UserPlus size={15} />;
   if (action === 'admin.password_reset') return <KeyRound size={15} />;
   if (action === 'admin.user_suspend') return <Ban size={15} />;
+  if (action.startsWith('admin.reel_') && !action.endsWith('delete')) return <Clapperboard size={15} />;
   if (action.endsWith('delete')) return <Trash2 size={15} />;
   if (action.startsWith('admin.')) return <Crown size={15} />;
   if (action.startsWith('event.')) return <CalendarDays size={15} />;
@@ -208,6 +209,7 @@ function targetHref(item: ActivityItem) {
   if (item.targetType === 'user') return `/admin/users/${item.targetId}`;
   if (item.targetType === 'event') return `/events/${item.targetId}`;
   if (item.targetType === 'artist') return `/artists/${item.targetId}`;
+  if (item.targetType === 'reel') return '/admin/reels';
   return null;
 }
 

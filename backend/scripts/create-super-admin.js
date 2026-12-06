@@ -3,6 +3,7 @@
  * Create (or promote) a super-admin account for the web console at /admin.
  *
  *   node scripts/create-super-admin.js <email> <password> "<Full name>"
+ *   printf %s "$PW" | node scripts/create-super-admin.js <email> - "<Full name>"
  *
  * - New email     → creates the account with role `admin`.
  * - Existing user → promotes it to `admin`, re-activates it, and sets the
@@ -16,8 +17,16 @@
 const prisma = require('../src/prisma');
 const { hash } = require('../src/lib/password');
 
+/** `-` as the password means "read it from stdin" — keeps it off command lines. */
+async function readStdin() {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8').replace(/\r?\n$/, '');
+}
+
 async function main() {
-  const [emailArg, password, ...nameParts] = process.argv.slice(2);
+  const [emailArg, passwordArg, ...nameParts] = process.argv.slice(2);
+  const password = passwordArg === '-' ? await readStdin() : passwordArg;
   const email = String(emailArg || '').trim().toLowerCase();
   const name = nameParts.join(' ').trim() || 'Stage Admin';
 

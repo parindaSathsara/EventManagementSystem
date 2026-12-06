@@ -162,6 +162,7 @@ async function createUser(input, adminId) {
         passwordHash,
         name: input.name,
         phone: input.phone || null,
+        city: input.city || null,
         avatarUrl: input.avatarUrl || null,
         role: input.role,
         createdById: adminId,
@@ -227,7 +228,7 @@ async function updateUser(id, input, adminId) {
 
   const changed = [];
   const data = {};
-  for (const key of ['name', 'email', 'phone', 'avatarUrl', 'role']) {
+  for (const key of ['name', 'email', 'phone', 'city', 'avatarUrl', 'role']) {
     if (input[key] !== undefined && input[key] !== target[key]) {
       data[key] = input[key];
       changed.push(key);
