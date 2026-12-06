@@ -13,7 +13,7 @@
 #
 # What it does, in order (each step stops the release if it fails):
 #
-#   1. Pre-flight    tools present, gcloud + Vercel logged in, local checks
+#   1. Pre-flight    tools present, gcloud logged in, local checks
 #   2. Code → main   commit (if you agree), push your branch, fast-forward
 #                    origin/main to it — the server only deploys main
 #   3. Backend       ./deploy.sh: git pull → npm ci → prisma generate →
@@ -22,17 +22,17 @@
 #   4. Super admin   optional: creates or promotes the account. The password
 #                    is read silently and piped over stdin — it never appears
 #                    in a command line, shell history or the server's ps.
-#   5. Website       npx vercel --prod from web/, then checks the live site
-#                    (Vercel uploads the LOCAL web/ folder, which step 2 has
-#                    just made identical to main)
+#   5. Website       ./deploy-web.sh: the server builds main into a side
+#                    folder, swaps it in, reloads pm2 events-web (:8012) and
+#                    rolls back on failed checks; then checks the live site
 #
 # The backend goes first on purpose: the website's admin console calls the
 # new /api/admin/* routes, so the API has to be there before the UI is.
 #
 # Not covered: the mobile app ships as an APK (see the reminder at the end).
 #
-# Requires: git, node/npx, gcloud (`gcloud auth login`), Vercel CLI login
-# (`npx vercel login`), and backend/deploy/.deploy-config filled in.
+# Requires: git, node/npx, gcloud (`gcloud auth login`), and
+# backend/deploy/.deploy-config filled in.
 # =============================================================================
 set -euo pipefail
 
@@ -81,8 +81,8 @@ http_code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$@" || echo 
 source "$CONFIG"
 APP_DIR="${APP_DIR:-/var/www/events-ai}"
 API_URL="${PUBLIC_URL:-https://events-api.aahaas.com}"
-# The website's public production URL (Vercel). Override in .deploy-config.
-WEB_URL="${WEB_PUBLIC_URL:-https://web-self-six-gn2geyo5xi.vercel.app}"
+# The website's public URL (GCP: LB → nginx → pm2 events-web). Override in .deploy-config.
+WEB_URL="${WEB_PUBLIC_URL:-https://eventsstage.com}"
 RELEASE_BRANCH=main
 WORK_BRANCH="$(git branch --show-current)"
 [ -n "$WORK_BRANCH" ] || die "Detached HEAD — check out the branch you want to release."
@@ -97,18 +97,11 @@ command -v npx  >/dev/null 2>&1 || die "npx is not on PATH."
 command -v curl >/dev/null 2>&1 || die "curl is not on PATH."
 ok "git, node, npx, curl"
 
-if [ "$SKIP_BACKEND" = "0" ] || [ -n "$ADMIN_EMAIL" ]; then
+if [ "$SKIP_BACKEND" = "0" ] || [ "$SKIP_WEB" = "0" ] || [ -n "$ADMIN_EMAIL" ]; then
   command -v gcloud >/dev/null 2>&1 || die "gcloud is not on PATH. Install the Cloud SDK, then: gcloud auth login"
   GACCOUNT="$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null | head -1)"
   [ -n "$GACCOUNT" ] || die "No active gcloud account. Run: gcloud auth login"
   ok "gcloud logged in as $GACCOUNT"
-fi
-
-if [ "$SKIP_WEB" = "0" ]; then
-  VUSER="$(cd web && npx --yes vercel whoami 2>/dev/null | tail -1 || true)"
-  [ -n "$VUSER" ] || die "Not logged in to Vercel. Run: cd web && npx vercel login"
-  [ -f web/.vercel/project.json ] || die "web/ is not linked to a Vercel project. Run: cd web && npx vercel link"
-  ok "Vercel logged in as $VUSER"
 fi
 
 if [ -n "$ADMIN_EMAIL" ]; then
@@ -152,7 +145,7 @@ if [ -n "$DIRTY" ]; then
   say "Uncommitted changes:"
   printf '%s\n' "$DIRTY" | sed 's/^/    /'
   say ""
-  say "The server deploys from GitHub and Vercel uploads web/ — these must be"
+  say "The server builds the API and website from GitHub — these must be"
   say "committed or the release would ship something other than what you see."
   if [ "$YES" = "1" ]; then
     die "Refusing to commit unattended. Commit (or stash) them, then re-run."
@@ -239,8 +232,8 @@ step "5/5  Website → $WEB_URL"
 if [ "$SKIP_WEB" = "1" ]; then
   warn "skipped (--skip-web)"
 else
-  say "→ deploying web/ to Vercel production…"
-  (cd web && npx --yes vercel --prod --yes) || die "Vercel deploy failed — see the output above."
+  say "→ building + deploying the website on the server…"
+  WEB_PUBLIC_URL="$WEB_URL" ./deploy-web.sh --branch "$RELEASE_BRANCH" || die "Website deploy failed — ./deploy-web.sh --logs  (rollback: ./deploy-web.sh --rollback)"
 
   say "→ checking the live website…"
   FAILED=0
@@ -251,7 +244,7 @@ else
   # Through the site's own /api proxy — proves website → API wiring.
   code="$(http_code "$WEB_URL/api/admin/overview")"
   [ "$code" = "401" ] && ok "website → API proxy reaches the admin routes" || { warn "$WEB_URL/api/admin/overview returned $code (expected 401)"; FAILED=1; }
-  [ "$FAILED" = "0" ] || die "Website deployed, but a live check failed. Run: cd web && npx vercel ls"
+  [ "$FAILED" = "0" ] || die "Website deployed, but a live check failed. Run: ./deploy-web.sh --status"
 fi
 
 # =============================================================================
