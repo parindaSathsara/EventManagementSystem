@@ -19,7 +19,7 @@ export function SiteFooter() {
         <div><h3>Your Stage</h3><Link href="/studio">Organizer studio</Link><Link href="/alerts">Alerts</Link><Link href="/account">My account</Link></div>
         <div className="footer-cta"><h3>Ready to put on a show?</h3><p>Build a customer-friendly event page and start growing your crowd.</p><Link className="text-link" href="/studio">Create an event <ArrowUpRight size={15} /></Link></div>
       </div>
-      <div className="footer-bottom"><span>© {new Date().getFullYear()} Stage</span><span>Find it. Follow it. Be there.</span><Link className="footer-admin-link" href="/admin/login"><ShieldCheck size={13} /> Super admin</Link></div>
+      <div className="footer-bottom"><span>© {new Date().getFullYear()} Stage</span><span className="footer-legal"><Link href="/privacy">Privacy Policy</Link><Link href="/privacy#refunds">Refunds</Link></span><span>Find it. Follow it. Be there.</span><Link className="footer-admin-link" href="/admin/login"><ShieldCheck size={13} /> Super admin</Link></div>
     </footer>
   );
 }
